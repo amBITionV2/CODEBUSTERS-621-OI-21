@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Disaster Eye - India Wide</title>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    :root {
+      --background: #020817;
+      --foreground: #e2e8f0;
+      --card: #0f172a;
+      --card-foreground: #e2e8f0;
+      --primary: #2563eb;
+      --primary-foreground: #f8fafc;
+      --border: #1e293b;
+      --input: #1e293b;
+      --radius: 0.5rem;
+    }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 2rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: 2.25rem;
+      font-weight: bold;
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
+
+    input, select {
+      width: calc(100% - 20px);
+      background-color: var(--input);
+      border: 1px solid var(--border);
+      color: var(--foreground);
+      padding: 0.5rem 10px;
+      border-radius: var(--radius);
+      font-size: 1rem;
+    }
+
+    button {
+      width: 100%;
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border: none;
+      padding: 0.75rem;
+      border-radius: var(--radius);
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .report-item {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .report-item:last-child {
+      border-bottom: none;
+    }
+
+    .report-item strong {
+      color: var(--primary-foreground);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Coordinates for some major Indian states/cities
+    const cities = {
+      Delhi: { lat: 28.6139, lon: 77.2090 },
+      Mumbai: { lat: 19.0760, lon: 72.8777 },
+      Kolkata: { lat: 22.5726, lon: 88.3639 },
+      Chennai: { lat: 13.0827, lon: 80.2707 },
+      Bengaluru: { lat: 12.9716, lon: 77.5946 },
+      Hyderabad: { lat: 17.3850, lon: 78.4867 },
+      Patna: { lat: 25.5941, lon: 85.1376 },
+      Lucknow: { lat: 26.8467, lon: 80.9462 },
+      Jaipur: { lat: 26.9124, lon: 75.7873 },
+      Guwahati: { lat: 26.1445, lon: 91.7362 }
+    };
+
+    function App() {
+      const [apiAlerts, setApiAlerts] = useState([]);
+      const [userReports, setUserReports] = useState([]);
+      const [selectedCity, setSelectedCity] = useState("Delhi");
+      const [disasterType, setDisasterType] = useState('');
+      const [description, setDescription] = useState('');
+      const [location, setLocation] = useState('');
+      const [isLoading, setIsLoading] = useState(true);
+
+      const fetchAlerts = async (city) => {
+        setIsLoading(true);
+        setApiAlerts([]); // Clear previous alerts
+        try {
+          const { lat, lon } = cities[city];
+          // WARNING: This is not secure. In a real application, hide your API key on a server.
+          const API_KEY = "c81c77fa982d7b0f4e3fd3e6b6051c2d";
+          const response = await fetch(
+            `https://api.openweathermap.org/data/3.0/onecall?lat=${lat}&lon=${lon}&appid=${API_KEY}`
+          );
+          const data = await response.json();
+
+          if (data.alerts) {
+            const formatted = data.alerts.map((alert, index) => ({
+              id: `${city}-${alert.event}-${index}`,
+              type: alert.event,
+              location: city,
+              description: `${alert.sender_name}: ${alert.description}`
+            }));
+            setApiAlerts(formatted);
+          } else {
+            setApiAlerts([]);
+          }
+        } catch (error) {
+          console.error("Error fetching alerts:", error);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+      useEffect(() => {
+        fetchAlerts(selectedCity);
+      }, [selectedCity]);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!disasterType.trim() || !location.trim()) {
+          alert("Please fill in both disaster type and location.");
+          return;
+        }
+        const newReport = { 
+          id: Date.now(), 
+          type: disasterType, 
+          location: location,
+          description: description || "User-submitted report."
+        };
+        setUserReports(prevReports => [newReport, ...prevReports]);
+        setDisasterType('');
+        setLocation('');
+        setDescription('');
+      };
+
+      return (
+        <div className="container">
+          <h1>Disaster Eye</h1>
+          <CitySelector selectedCity={selectedCity} setSelectedCity={setSelectedCity} cities={cities} />
+          <ReportForm 
+            handleSubmit={handleSubmit}
+            disasterType={disasterType}
+            setDisasterType={setDisasterType}
+            description={description}
+            setDescription={setDescription}
+            location={location}
+            setLocation={setLocation}
+          />
+          <LiveReports 
+            isLoading={isLoading}
+            selectedCity={selectedCity}
+            apiAlerts={apiAlerts}
+            userReports={userReports}
+          />
+        </div>
+      );
+    }
+
+    function CitySelector({ selectedCity, setSelectedCity, cities }) {
+      return (
+        <div className="card">
+          <h2>Select City for Live Alerts</h2>
+          <select value={selectedCity} onChange={(e) => setSelectedCity(e.target.value)}>
+            {Object.keys(cities).map(city => (
+              <option key={city} value={city}>{city}</option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
+    function ReportForm({ handleSubmit, disasterType, setDisasterType, description, setDescription, location, setLocation }) {
+      return (
+        <div className="card">
+          <h2>Report a New Disaster</h2>
+          <form onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label htmlFor="disaster-type">Disaster Type</label>
+              <input id="disaster-type" type="text" value={disasterType} onChange={(e) => setDisasterType(e.target.value)} placeholder="e.g., Fire, Flood, Building Collapse" required />
+            </div>
+            <div className="form-group">
+              <label htmlFor="location">Location</label>
+              <input id="location" type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g., Connaught Place, Delhi" required />
+            </div>
+            <div className="form-group">
+              <label htmlFor="description">Description (Optional)</label>
+              <input id="description" type="text" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g., Smoke seen from 5th floor" />
+            </div>
+            <button type="submit">Submit Report</button>
+          </form>
+        </div>
+      );
+    }
+
+    function LiveReports({ isLoading, selectedCity, apiAlerts, userReports }) {
+      const allReports = [...apiAlerts, ...userReports];
+      return (
+        <div className="card">
+          <h2>Live Reports for {selectedCity}</h2>
+          <div>
+            {isLoading && <p>Loading alerts...</p>}
+            {!isLoading && allReports.length === 0 && <p>No live alerts or user reports available.</p>}
+            {allReports.map((report) => (
+              <div key={report.id} className="report-item">
+                <strong>{report.type}</strong> reported at <strong>{report.location}</strong>
+                <p style={{ margin: '0.25rem 0 0', fontSize: '0.9rem', opacity: 0.8 }}>{report.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+
+</body>
+</html>
